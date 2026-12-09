@@ -30,7 +30,7 @@ function setup() {
 
 test("list_adsets with a campaign filters the edge by campaign.id (a plain campaign_id param is ignored by Graph)", async () => {
   const { handlers, sent } = setup();
-  await handlers.get("list_adsets")!({ campaign_id: "120211", limit: 5 });
+  await handlers.get("list_adsets")!({ campaign_id: "120211", limit: 5, account_id: "act_1" });
   assert.equal(sent[0]!.path, "/act_1/adsets");
   assert.equal(sent[0]!.params.campaign_id, undefined);
   assert.deepEqual(JSON.parse(String(sent[0]!.params.filtering)), [
@@ -46,7 +46,7 @@ test("list_adsets without a campaign sends no filtering", async () => {
 
 test("list_ads filters by campaign and ad set together", async () => {
   const { handlers, sent } = setup();
-  await handlers.get("list_ads")!({ campaign_id: "1", adset_id: "2" });
+  await handlers.get("list_ads")!({ campaign_id: "1", adset_id: "2", account_id: "act_1" });
   assert.equal(sent[0]!.params.campaign_id, undefined);
   assert.equal(sent[0]!.params.adset_id, undefined);
   assert.deepEqual(JSON.parse(String(sent[0]!.params.filtering)), [
@@ -57,4 +57,26 @@ test("list_ads filters by campaign and ad set together", async () => {
 
 test("parentFiltering is undefined for no parent", () => {
   assert.equal(parentFiltering({}), undefined);
+});
+
+test("list_adsets with a campaign and no account reads the campaign's own edge (adnero-com/adplatform#3280)", async () => {
+  const { handlers, sent } = setup();
+  await handlers.get("list_adsets")!({ campaign_id: "120211" });
+  assert.equal(sent[0]!.path, "/120211/adsets");
+  assert.equal(sent[0]!.params.filtering, undefined);
+});
+
+test("list_ads with an ad set and a campaign and no account reads the ad set's edge, still filtered by campaign", async () => {
+  const { handlers, sent } = setup();
+  await handlers.get("list_ads")!({ campaign_id: "1", adset_id: "2" });
+  assert.equal(sent[0]!.path, "/2/ads");
+  assert.deepEqual(JSON.parse(String(sent[0]!.params.filtering)), [
+    { field: "campaign.id", operator: "IN", value: ["1"] },
+  ]);
+});
+
+test("a list with no parent and no account reads the configured account", async () => {
+  const { handlers, sent } = setup();
+  await handlers.get("list_ads")!({});
+  assert.equal(sent[0]!.path, "/act_1/ads");
 });

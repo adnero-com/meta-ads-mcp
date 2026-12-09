@@ -13,3 +13,24 @@ export function parentFiltering(f: ParentFilter): string | undefined {
   ];
   return clauses.length === 0 ? undefined : JSON.stringify(clauses);
 }
+
+/**
+ * Where a list is read from. With an account named, the account's edge filtered by the parents. With no account but a
+ * parent named, the parent's own edge (`/<adset_id>/ads`, `/<campaign_id>/adsets`): the parent decides the account, so
+ * a multi-tenant deployment (no META_AD_ACCOUNT_ID) does not need one, and no default account is ever read. With
+ * neither, the configured account.
+ */
+export function listSource(
+  accountPath: (account?: string) => string,
+  edge: "adsets" | "ads",
+  account_id: string | undefined,
+  parents: ParentFilter,
+): { path: string; filtering?: string } {
+  const parent = parents.adset_id || parents.campaign_id;
+  if (!account_id && parent) {
+    const narrower = parents.adset_id ? parentFiltering({ campaign_id: parents.campaign_id }) : undefined;
+    return { path: `/${parent}/${edge}`, ...(narrower ? { filtering: narrower } : {}) };
+  }
+  const filtering = parentFiltering(parents);
+  return { path: `${accountPath(account_id)}/${edge}`, ...(filtering ? { filtering } : {}) };
+}
